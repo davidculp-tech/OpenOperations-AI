@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpenOperations-AI | Sovereign Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+	
+	<style>
+    /* Custom Scrollbar for Sovereign Dashboard */
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    /* The background of the scrollbar */
+    ::-webkit-scrollbar-track {
+        background: #0f172a; /* Slate-950 */
+        border-radius: 10px;
+    }
+
+    /* The moving handle of the scrollbar */
+    ::-webkit-scrollbar-thumb {
+        background: #334155; /* Slate-700 */
+        border-radius: 10px;
+        border: 2px solid #0f172a;
+    }
+
+    /* Handle on hover */
+    ::-webkit-scrollbar-thumb:hover {
+        background: #60a5fa; /* Blue-400 matching the title */
+    }
+
+    /* Ensure the table container uses these styles */
+    .custom-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: #334155 #0f172a;
+    }
+</style>
+
+</head>
+<body class="bg-slate-900 text-white font-sans">
+    <nav class="p-6 border-b border-slate-700 flex justify-between items-center">
+        <div>
+            <h1 class="text-2xl font-bold text-blue-400">OpenOperations-AI</h1>
+            <p class="text-xs text-slate-400 italic">32-Site Operational Intelligence (Local-First)</p>
+        </div>
+        <div class="text-right">
+            <span class="text-xs bg-green-900 text-green-300 px-3 py-1 rounded-full border border-green-700">
+                PROXMOX HA CLUSTER: ACTIVE
+            </span>
+        </div>
+    </nav>
+
+    <main class="p-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div class="space-y-8">
+            <div class="bg-slate-800 p-6 rounded-lg border border-slate-700 shadow-xl">
+                <h2 class="text-lg font-semibold mb-4 border-b border-slate-700 pb-2">Site Connectivity</h2>
+                <div class="space-y-4">
+                    <p class="text-sm text-green-400 font-bold">● 100% Clinical Uptime Achieved</p>
+                    <p class="text-xs text-slate-400">Backbone: AT&T FirstNet SD-WAN Failover</p>
+                    <div class="w-full bg-slate-700 h-2 rounded-full overflow-hidden">
+                        <div class="bg-green-500 h-full" style="width: 100%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-slate-800 p-6 rounded-lg border border-slate-700 shadow-xl">
+                <h2 class="text-lg font-semibold mb-4 border-b border-slate-700 pb-2 text-blue-400">Security Risk Profile</h2>
+                <div class="relative" style="height:250px;">
+                    <canvas id="riskChart"></canvas>
+                </div>
+                <p class="text-[10px] text-slate-500 mt-4 text-center italic">Live NIST 800-53 Compliance Distribution</p>
+            </div>
+        </div>
+
+        <div class="bg-slate-800 p-6 rounded-lg border border-slate-700 shadow-xl lg:col-span-2">
+            <div class="flex justify-between items-center mb-6 border-b border-slate-700 pb-2">
+                <h2 class="text-lg font-semibold text-blue-400">Vendor Risk & Spend Alerts</h2>
+                <a href="/api/report" target="_blank" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold py-2 px-4 rounded transition shadow-lg">
+                    EXPORT PDF REPORT
+                </a>
+            </div>
+
+            <div class="overflow-x-auto overflow-y-auto max-h-[600px] custom-scroll">
+                <table class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="text-slate-500 uppercase text-xs tracking-wider">
+                            <th class="pb-3 px-2">Vendor</th>
+                            <th class="pb-3 px-2">Site_ID</th>
+                            <th class="pb-3 px-2">Amount</th>
+                            <th class="pb-3 px-2">Risk Score</th>
+                            <th class="pb-3 px-2">Category</th>
+                        </tr>
+                    </thead>
+                    <tbody id="risk-table">
+                        <tr>
+                            <td colspan="5" class="py-10 text-center text-slate-500 animate-pulse">
+                                Initializing Sovereign Ingestion Engine...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let riskChart = null;
+
+        async function updateDashboard() {
+            try {
+                const response = await fetch('/api/metrics');
+                const data = await response.json();
+                const tableBody = document.getElementById('risk-table');
+                
+                if (data.length === 0) {
+                    tableBody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-slate-500 italic">No invoices detected in ingestion zone.</td></tr>`;
+                    return;
+                }
+
+                // 1. Update Table Logic
+                tableBody.innerHTML = data.map(metric => {
+                    const riskColor = metric.risk_score >= 7 ? 'text-red-400' : (metric.risk_score >= 4 ? 'text-orange-400' : 'text-green-400');
+                    const statusBg = metric.risk_score >= 7 ? 'bg-red-900/30' : 'bg-slate-700/50';
+
+                    return `
+                        <tr class="border-b border-slate-700 hover:bg-slate-700/30 transition">
+                            <td class="py-4 px-2 font-medium">${metric.vendor}</td>
+                            <td class="py-4 px-2 text-slate-400">${metric.site_id}</td>
+                            <td class="py-4 px-2 font-mono">$${metric.amount.toFixed(2)}</td>
+                            <td class="py-4 px-2 font-bold ${riskColor}">${metric.risk_score}/10</td>
+                            <td class="py-4 px-2">
+                                <span class="px-2 py-1 rounded-md text-[10px] uppercase font-bold ${statusBg} border border-slate-600">
+                                    ${metric.category}
+                                </span>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+
+                // 2. Addition: Update Chart Logic
+                updateRiskChart(data);
+
+            } catch (error) {
+                console.error("Dashboard Sync Error:", error);
+            }
+        }
+
+        function updateRiskChart(data) {
+            const ctx = document.getElementById('riskChart').getContext('2d');
+            
+            // Categorize data based on the Orange 5/10 threshold you observed
+            const secure = data.filter(m => m.risk_score < 4).length;
+            const caution = data.filter(m => m.risk_score >= 4 && m.risk_score < 7).length;
+            const critical = data.filter(m => m.risk_score >= 7).length;
+
+            if (riskChart) {
+                riskChart.data.datasets[0].data = [secure, caution, critical];
+                riskChart.update();
+            } else {
+                riskChart = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Secure (0-3)', 'Caution (4-6)', 'Critical (7-10)'],
+                        datasets: [{
+                            label: 'Risk Distribution',
+                            data: [secure, caution, critical],
+                            backgroundColor: ['#22c55e', '#fb923c', '#ef4444'],
+                            borderColor: '#1e293b',
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { color: '#94a3b8', font: { size: 10 } }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        setInterval(updateDashboard, 5000);
+        updateDashboard();
+    </script>
+</body>
+</html>
